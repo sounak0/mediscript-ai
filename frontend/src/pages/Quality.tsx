@@ -41,11 +41,10 @@ import {
 type Change = (values: Criteria) => void
 const metricTitles = {
   evaluated: "Evaluated consultations",
-  coverage: "Evaluation coverage",
   flags: "Requires review",
   pending: "Pending evaluations",
 } as const
-type Drill = Pick<Criteria, "metric" | "parameter" | "day" | "band" | "minimum">
+type Drill = Pick<Criteria, "doctor_id" | "metric" | "parameter" | "day" | "band" | "minimum">
 type Open = (drill: Drill) => void
 type FilterProps = { filters: Criteria; update: Change }
 function FilterBar({
@@ -173,7 +172,6 @@ const columns = {
   evaluated: "Evaluated",
   score: "Avg. quality",
   duration: "Avg. duration",
-  coverage: "Coverage",
   flags: "Review flags",
 }
 function Roster({
@@ -181,7 +179,8 @@ function Roster({
   filters,
   update,
   pick,
-}: { data: VisitPage<Doctor>; pick: (id: string) => void } & FilterProps) {
+  open,
+}: { data: VisitPage<Doctor>; open: Open; pick: (id: string) => void } & FilterProps) {
   return (
     <section className="panel overflow-hidden">
       <h2 className="p-5 font-semibold">Doctor performance</h2>
@@ -245,8 +244,21 @@ function Roster({
                     <Score label={d.name} value={d.score} onClick={() => pick(d.id)} />
                   </td>
                   <td>{interval(d.duration)}</td>
-                  <td>{Math.round(d.coverage)}%</td>
-                  <td className={d.flags ? "text-rose-700" : ""}>{d.flags}</td>
+                  <td>
+                    {d.flags > 0 ? (
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-3 py-1.5 font-semibold text-rose-700 hover:underline"
+                        aria-label={`View ${d.flags} flagged consultation${d.flags === 1 ? "" : "s"} for ${d.name}`}
+                        onClick={() => open({ doctor_id: d.id, metric: "flags" })}
+                      >
+                        {d.flags}
+                        <ArrowUpRight size={14} aria-hidden="true" />
+                      </button>
+                    ) : (
+                      0
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -501,81 +513,58 @@ function Charts({
 
 function Profile({ data, open }: { data: Dashboard; open: Open }) {
   return (
-    <>
-      <section className="panel overflow-hidden">
-        <h2 className="p-5 font-semibold">Parameter breakdown</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full whitespace-nowrap">
-            <thead className="bg-slate-50">
-              <tr>
-                <th>Parameter</th>
-                <th>Average score</th>
-                <th>Evaluated</th>
-                <th>Below 6</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data.parameters.map((p) => (
-                <tr
-                  key={p.name}
-                  className={p.score !== null && p.score < 6 ? "bg-rose-50" : ""}
-                >
-                  <td>
-                    <button
-                      className="font-semibold text-primary"
-                      onClick={() => open({ parameter: p.name })}
-                    >
-                      {dimensions[p.name]}
-                    </button>
-                  </td>
-                  <td>
-                    <div className="flex items-center gap-3">
-                      <div className="hidden h-2 w-32 rounded-full bg-slate-100 md:block">
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            background: band(p.score).color,
-                            width: (p.score ?? 0) * 10 + "%",
-                          }}
-                        />
-                      </div>
-                      <Score
-                        label={dimensions[p.name]}
-                        value={p.score}
-                        onClick={() => open({ parameter: p.name })}
+    <section className="panel overflow-hidden">
+      <h2 className="p-5 font-semibold">Parameter breakdown</h2>
+      <div className="overflow-x-auto">
+        <table className="w-full whitespace-nowrap">
+          <thead className="bg-slate-50">
+            <tr>
+              <th>Parameter</th>
+              <th>Average score</th>
+              <th>Evaluated</th>
+              <th>Below 6</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {data.parameters.map((p) => (
+              <tr
+                key={p.name}
+                className={p.score !== null && p.score < 6 ? "bg-rose-50" : ""}
+              >
+                <td>
+                  <button
+                    className="font-semibold text-primary"
+                    onClick={() => open({ parameter: p.name })}
+                  >
+                    {dimensions[p.name]}
+                  </button>
+                </td>
+                <td>
+                  <div className="flex items-center gap-3">
+                    <div className="hidden h-2 w-32 rounded-full bg-slate-100 md:block">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          background: band(p.score).color,
+                          width: (p.score ?? 0) * 10 + "%",
+                        }}
                       />
                     </div>
-                  </td>
-                  <td>{p.count}</td>
-                  <td>{p.low}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <div className="grid gap-4 md:grid-cols-2">
-        {(
-          [
-            ["Recurring strengths", data.strengths],
-            ["Recurring improvement areas", data.improvements],
-          ] as const
-        ).map(([title, items]) => (
-          <section key={title} className="panel space-y-3 p-5">
-            <h3 className="font-semibold">{title}</h3>
-            {items?.length ? (
-              items.map((item) => (
-                <p key={item.phrase}>
-                  {item.phrase} · {item.count} consultations
-                </p>
-              ))
-            ) : (
-              <p>No repeated feedback yet.</p>
-            )}
-          </section>
-        ))}
+                    <Score
+                      label={dimensions[p.name]}
+                      value={p.score}
+                      onClick={() => open({ parameter: p.name })}
+                    />
+                  </div>
+                </td>
+                <td>{p.count}</td>
+                <td>{p.low}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-    </>
+    </section>
   )
 }
 function Summary({
@@ -590,7 +579,7 @@ function Summary({
   const individual = !!filters.doctor_id
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <section className="panel space-y-2 p-4">
           <h2 className="text-xs font-medium text-slate-500">Average quality score</h2>
           <Score
@@ -602,7 +591,6 @@ function Summary({
         {(
           [
             ["evaluated", m.evaluated],
-            ["coverage", m.total ? Math.round((m.evaluated / m.total) * 100) + "%" : "—"],
             ["flags", m.flags],
             ["pending", m.pending],
           ] as const
@@ -620,10 +608,11 @@ function Summary({
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-500">
-          Coverage · rated consultations out of {m.total} ended visits
-        </p>
+      {individual && <Profile data={data} open={open} />}
+      {!individual && data.doctors && (
+        <Roster data={data.doctors} {...{ filters, update, pick, open }} />
+      )}
+      <div className="flex justify-end">
         <Button onClick={() => open({})}>View consultations</Button>
       </div>
       {individual && m.evaluated < 5 && (
@@ -638,11 +627,6 @@ function Summary({
         </p>
       )}
       <Charts {...{ data, pick, open, individual }} />
-      {individual ? (
-        <Profile data={data} open={open} />
-      ) : (
-        data.doctors && <Roster data={data.doctors} {...{ filters, update, pick }} />
-      )}
     </>
   )
 }

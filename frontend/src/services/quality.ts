@@ -20,7 +20,7 @@ export type Criteria = Omit<Filters, "status" | "patient_id"> & {
   simulated?: boolean
   parameter?: string
   day?: string
-  metric?: "evaluated" | "coverage" | "flags" | "pending"
+  metric?: "evaluated" | "flags" | "pending"
   band?: string
   doctor_min?: number
   doctor_max?: number
@@ -38,7 +38,6 @@ export type Doctor = Omit<Metrics, "pending"> & {
   name: string
   specialization: string
   duration: number | null
-  coverage: number
 }
 export type Dimension = { name: string; score: number | null; count: number; low: number }
 export type Phrase = { phrase: string; count: number }

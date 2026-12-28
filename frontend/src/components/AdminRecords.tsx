@@ -21,7 +21,6 @@ const labels: Record<string, string> = {
   qualification: "Qualification",
   registration_number: "Registration",
   experience_years: "Years in practice",
-  documentation: "Avg. documentation",
   phone: "Phone",
   gender: "Gender",
   blood_group: "Blood group",
@@ -51,7 +50,7 @@ export function interval(value: number | null) {
 export function cell(key: string, value: Row[string], timezone: string) {
   if (value == null) return key === "notes" ? "Not started" : "—"
   if (key === "date" || key === "last") return formatDate(String(value), timezone)
-  if (key === "duration" || key === "documentation") return interval(Number(value))
+  if (key === "duration") return interval(Number(value))
   if (key === "id")
     return (
       <span className="font-mono text-xs" title={String(value)}>
@@ -110,7 +109,6 @@ export function Records({
             "specialization",
             "total",
             "duration",
-            "documentation",
             "qualification",
             "experience_years",
             "registration_number",
