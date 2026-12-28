@@ -1,0 +1,113 @@
+8|Cough
+Hello, can you hear me? What's been bothering you?
+yeah dry coff for three days now and my nose is running
+That sounds exhausting. Any fever, chest pain or difficulty breathing?
+no no none of that just keeps me awake
+Any ongoing illness, medication or allergies?
+asthma I use an inhaler no allergies
+It could be a cold, but I can't confirm that remotely. Let's arrange an exam today because of your asthma.
+okay today at the clinic right
+Yes. Seek emergency help for breathing trouble. Anything else worrying you?
+no thanks
+Thanks for calling. See you today.
+
+3|Back pain
+What's wrong?
+my lower back hurts after lifting boxes on monday or tuesday
+Just get to the point.
+i cant sit at work and um what if its a disc
+I don't have time for that. Book an examination.
+when should i
+Next patient please.
+
+6|Blood pressure review
+Hi, how have things been since your last visit?
+blood pressure was one forty over ninety this morning uh twice
+Any dizziness or headaches?
+no and i feel fine actually
+Are you still taking your usual tablets?
+yes am low dip in five milligrams daily
+Please bring the packet and your home readings to clinic in two days so we can review the trend.
+do i change the dose
+I'm not changing any medication on this call.
+
+9|Itchy rash
+Welcome. Tell me what's happening with your skin.
+red itchy patch on my wrist since sat day after a new watch
+That sounds irritating. Has it spread? Any swelling or fever?
+no just under the strap no fever
+Any previous skin problems, medicines or allergies?
+eczema years ago nickel allergy no meds
+Contact dermatitis is possible. That means the skin may be reacting to the strap. Avoid the watch until we examine it.
+should i send a photo
+Yes through the clinic portal. Come tomorrow for review. Seek urgent care for rapidly spreading redness or fever. Can you repeat the plan?
+leave watch off photo and see you tomorrow
+Exactly. Any other questions?
+no thats all
+Take care.
+
+2|Poor sleep
+Why are you calling?
+cant sleep for two weeks since i changed shifts
+Everyone gets tired.
+but im falling asleep on the bus and and
+We are done here.
+
+7|Knee injury
+Good afternoon. What happened?
+twisted my right knee playing bad mitten yesterday
+Sorry to hear that. Can you walk? Any swelling?
+limping a little swollen pain six out of ten
+Previous injuries or regular medication?
+no injuries um thyroid tablet every morning
+We need to examine the knee before deciding if it's a sprain. I'll arrange a visit this afternoon.
+will i need a scan
+We'll decide after the exam. Seek urgent help if you can't bear weight. Does that make sense?
+yeah thanks
+See you later today.
+
+4|Digestive symptoms
+Tell me your symptoms.
+burning after meals for a week mostly at night
+Where is the burning?
+upper stomach i think more after tea
+Any regular medicines?
+just iron tablets and i get sick with pen is illin
+Book an in-person review this week.
+what do you think it is
+Hard to say. Bye.
+
+10|Fatigue
+Hi. What would you like us to focus on?
+so tired lately almost a month i worry its my thyroid
+I understand that worry. How does it affect your day? Any weight change or breathlessness?
+need a nap after lunch no weight loss or breathing problems
+Any medical history or regular treatments and allergies?
+low iron last year no tablets now no known allergies
+Several things could cause fatigue. I'd like a complete blood count and TSH test to check for anaemia and thyroid issues.
+sorry tee what
+TSH, a thyroid blood test. Let's review the results in one week. Seek urgent help for fainting or breathlessness. What's your understanding?
+two blood tests then call next week
+That's right. Anything else?
+no thank you
+You're welcome. Goodbye.
+
+5|Headache
+How can I help?
+head ache since yesterday evening after staring at the screen
+Where and how severe?
+both sides four out of ten no vomiting
+Have you had this before?
+yes when i miss lunch um is it migraine
+I can't confirm migraine over the phone. Please come in today.
+okay what time
+Reception will call.
+
+3|Ear discomfort
+Go ahead.
+left ear feels blocked since my flight uh right ear sorry right
+You should have come in.
+i tried but there werent any slots does it need drops
+I'm not discussing this now.
+can you tell me when to come
+Call reception.

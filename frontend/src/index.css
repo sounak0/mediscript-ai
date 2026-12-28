@@ -1,0 +1,53 @@
+@import "tailwindcss";
+:root {
+  --primary: #08776c;
+}
+@theme inline {
+  --color-primary: var(--primary);
+}
+@layer base {
+  body {
+    background: #f5f8fa;
+    color: #142b43;
+    font-size: 14px;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  th,
+  td {
+    padding: 15px 18px;
+    text-align: left;
+  }
+  th {
+    color: #52667b;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-slate-200 bg-white shadow-xs;
+  }
+  .field {
+    @apply h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal shadow-xs placeholder:text-slate-400;
+  }
+  .field-icon {
+    @apply pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400;
+  }
+}
+@media (min-width: 740px) and (max-width: 1120px) {
+  th,
+  td {
+    padding-inline: 9px;
+  }
+  td {
+    font-size: 13px;
+  }
+}

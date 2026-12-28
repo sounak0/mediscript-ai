@@ -1,0 +1,16 @@
+.env*
+!.env.example
+*.log
+*.py[cod]
+__pycache__/
+.pytest_cache/
+.venv/
+node_modules/
+dist/
+test-results/
+playwright-report/
+.DS_Store
+*.wav
+*.webm
+*.pem
+.ruff_cache/

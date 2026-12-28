@@ -1,0 +1,124 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mediscribe}
+      POSTGRES_DB: ${POSTGRES_DB:-mediscribe}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local database password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports: ["127.0.0.1:${POSTGRES_PORT:-15432}:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--slowlog-log-slower-than", "-1"]
+    tmpfs: ["/data"]
+    ports: ["127.0.0.1:${REDIS_PORT:-16379}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  backend:
+    build: ./backend
+    environment:
+      DRAFT_INTERVAL_SECONDS: "${DRAFT_INTERVAL_SECONDS:-120}"
+      DRAFT_MIN_WORDS: "${DRAFT_MIN_WORDS:-50}"
+      DRAFT_MAX_INTERMEDIATE: "${DRAFT_MAX_INTERMEDIATE:-4}"
+      DRAFT_DEMO_MODE: "${DRAFT_DEMO_MODE:-false}"
+      DRAFT_DEMO_INTERVAL_SECONDS: "${DRAFT_DEMO_INTERVAL_SECONDS:-15}"
+      DRAFT_DEMO_MIN_WORDS: "${DRAFT_DEMO_MIN_WORDS:-10}"
+      DRAFT_FLUSH_SECONDS: "${DRAFT_FLUSH_SECONDS:-35}"
+      LLM_REQUESTS_PER_MINUTE: "${LLM_REQUESTS_PER_MINUTE:-6}"
+      LLM_TOKENS_PER_MINUTE: "${LLM_TOKENS_PER_MINUTE:-30000}"
+      LLM_MAX_OUTPUT_TOKENS: "${LLM_MAX_OUTPUT_TOKENS:-4096}"
+      LLM_PROVIDER: "${LLM_PROVIDER:-groq}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.groq.com/openai/v1}"
+      LLM_MODEL: "${LLM_MODEL:-openai/gpt-oss-120b}"
+      LANGFUSE_ENABLED: "${LANGFUSE_ENABLED:-true}"
+      LANGFUSE_PUBLIC_KEY: "${LANGFUSE_PUBLIC_KEY:-}"
+      LANGFUSE_SECRET_KEY: "${LANGFUSE_SECRET_KEY:-}"
+      LANGFUSE_BASE_URL: "${LANGFUSE_BASE_URL:-https://cloud.langfuse.com}"
+      LANGFUSE_CAPTURE_CONTENT: "${LANGFUSE_CAPTURE_CONTENT:-false}"
+      GROQ_API_KEY: "${GROQ_API_KEY:-}"
+      NVIDIA_API_KEY: "${NVIDIA_API_KEY:-}"
+      NVIDIA_MODEL: "${NVIDIA_MODEL:-nvidia/nemotron-3-ultra-550b-a55b}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_TIMEOUT_SECONDS: "${LLM_TIMEOUT_SECONDS:-45}"
+      LLM_MAX_RETRIES: "${LLM_MAX_RETRIES:-2}"
+      POSTGRES_HOST: postgres
+      JWT_SECRET: ${JWT_SECRET:?Run scripts/init-env.sh}
+      STUN_URLS: ${STUN_URLS:-}
+      TURN_URL: ${TURN_URL:-}
+      TURN_USERNAME: ${TURN_USERNAME:-}
+      TURN_CREDENTIAL: ${TURN_CREDENTIAL:-}
+      ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-60}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Kolkata}
+      HOSPITAL_NAME: ${HOSPITAL_NAME:-MediScribe Demonstration Hospital}
+      APP_ENV: ${APP_ENV:-development}
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-mediscribe}
+      POSTGRES_USER: ${POSTGRES_USER:-mediscribe}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:${FRONTEND_PORT:-5173}}
+    ports: ["127.0.0.1:${BACKEND_PORT:-8000}:8000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+  worker:
+    build:
+      context: ./backend
+      args: {UV_GROUP: "--group worker"}
+    command: ["python", "-m", "app.workers.transcription"]
+    restart: unless-stopped
+    depends_on: [backend]
+    volumes: ["whisper-cache:/root/.cache/huggingface"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mediscribe}
+      POSTGRES_DB: ${POSTGRES_DB:-mediscribe}
+      POSTGRES_HOST: postgres
+      JWT_SECRET: ${JWT_SECRET:?Run scripts/init-env.sh}
+      POSTGRES_PORT: 5432
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      WHISPER_MODEL_SIZE: ${WHISPER_MODEL_SIZE:-medium.en}
+      WHISPER_DEVICE: ${WHISPER_DEVICE:-cpu}
+      WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-int8}
+      WHISPER_LANGUAGE: ${WHISPER_LANGUAGE:-en}
+      WHISPER_CPU_THREADS: ${WHISPER_CPU_THREADS:-6}
+      WHISPER_NUM_WORKERS: ${WHISPER_NUM_WORKERS:-1}
+      WHISPER_MEDICAL_PROMPT: "${WHISPER_MEDICAL_PROMPT:-true}"
+      WHISPER_BEAM_SIZE: ${WHISPER_BEAM_SIZE:-5}
+      WHISPER_TEMPERATURE: ${WHISPER_TEMPERATURE:-0.0}
+      WHISPER_NO_SPEECH_THRESHOLD: ${WHISPER_NO_SPEECH_THRESHOLD:-0.6}
+      WHISPER_LOG_PROB_THRESHOLD: ${WHISPER_LOG_PROB_THRESHOLD:--1.0}
+      WHISPER_COMPRESSION_RATIO_THRESHOLD: ${WHISPER_COMPRESSION_RATIO_THRESHOLD:-2.4}
+      WHISPER_REPETITION_PENALTY: ${WHISPER_REPETITION_PENALTY:-1.1}
+      WHISPER_NO_REPEAT_NGRAM_SIZE: ${WHISPER_NO_REPEAT_NGRAM_SIZE:-3}
+      WHISPER_MAX_TOKENS_PER_SECOND: ${WHISPER_MAX_TOKENS_PER_SECOND:-8}
+      VAD_SHORT_SPEECH_MS: ${VAD_SHORT_SPEECH_MS:-160}
+      VAD_SHORT_THRESHOLD: ${VAD_SHORT_THRESHOLD:-0.9}
+      VAD_THRESHOLD: ${VAD_THRESHOLD:-0.50}
+      VAD_MIN_SPEECH_MS: ${VAD_MIN_SPEECH_MS:-250}
+      VAD_MIN_SILENCE_MS: ${VAD_MIN_SILENCE_MS:-1200}
+      VAD_SPEECH_PAD_MS: ${VAD_SPEECH_PAD_MS:-400}
+      VAD_MIN_RMS: ${VAD_MIN_RMS:-0.0005}
+      MAX_SEGMENT_DURATION_SECONDS: ${MAX_SEGMENT_DURATION_SECONDS:-25}
+  frontend:
+    build: ./frontend
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:${BACKEND_PORT:-8000}}
+      APP_ENV: ${APP_ENV:-development}
+    ports: ["127.0.0.1:${FRONTEND_PORT:-5173}:5173"]
+    depends_on: [backend]
+volumes:
+  pgdata:
+  whisper-cache:

@@ -1,0 +1,33 @@
+[project]
+name = "mediscribe-api"
+version = "0.1.0"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+ "fastapi>=0.115,<1",
+ "uvicorn>=0.34,<1",
+ "pydantic-settings>=2.7,<3",
+ "sqlalchemy[asyncio]>=2.0,<2.1",
+ "asyncpg>=0.30,<1",
+ "redis>=5,<8",
+ "alembic>=1.14,<2",
+ "pyjwt>=2.10,<3",
+ "argon2-cffi>=25.1.0",
+ "tzdata>=2026.6",
+ "websockets>=15,<17",
+ "openai>=2,<3",
+ "reportlab>=4,<5",
+ "langfuse>=4.18,<5",
+]
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "pypdf>=5,<7",
+    "pytest>=8",
+    "ruff>=0.17.8",
+]
+worker = [
+    "faster-whisper>=1.1,<2",
+    "numpy>=1.26,<3",
+]
+[tool.pytest.ini_options]
+pythonpath = ["."]
