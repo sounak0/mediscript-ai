@@ -311,3 +311,17 @@ def test_unsupported_low_scores_are_withheld():
     assert all(
         p["score"] is None and not p["evidence"] for p in details["parameters"][:3]
     )
+
+
+@pytest.mark.parametrize(("missing", "rated"), [(0, True), (2, True), (3, False)])
+def test_audio_gap_preserves_coverage_threshold(missing, rated):
+    data = response()
+    for item in data["parameters"][:missing]:
+        item.update(status="INSUFFICIENT_EVIDENCE", score=None)
+    score, details = evaluation.score(
+        json.dumps(data), turns_for("good"), incomplete=True
+    )
+    assert (score is not None) == rated
+    assert evaluation.GAP_WARNING in details["review_flags"]
+    assert evaluation.GAP_WARNING in details["summary"]
+    assert details["coverage"] == (9 - missing) / 9

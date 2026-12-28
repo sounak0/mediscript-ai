@@ -14,7 +14,12 @@ from app.core.settings import settings
 from app.services.audio import SAMPLES
 
 FRAME_MS = SAMPLES // 16
-MEDICAL_PROMPT = "An English conversation between a doctor and a patient."
+MEDICAL_PROMPT = (
+    "An English conversation between a doctor and a patient. Symptoms, medical history, allergies, "
+    "medications, multivitamins, blood pressure, oxygen saturation, "
+    "complete blood count, HbA1c, lipid profile, thyroid function, test results. "
+    "Contractions: don't, doesn't, isn't, haven't."
+)
 
 
 def samples(pcm: bytes) -> np.ndarray:
@@ -107,7 +112,7 @@ class Recognizer:
             words = re.findall(r"\w+", text.casefold())
             echo = (
                 settings.whisper_medical_prompt
-                and len(words) >= 3
+                and len(words) >= 6
                 and " ".join(words) in MEDICAL_PROMPT.casefold()
             )
             if echo or not reliable(part) or not meaningful(text):

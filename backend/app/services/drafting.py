@@ -122,14 +122,21 @@ def merge(
                     continue
                 if warning:
                     warnings.setdefault(name, []).append(warning)
-                accepted.setdefault(checks.normalize(value).strip(" ."), value)
+                key = checks.normalize(value).strip(" .")
+                if name == "complaint":
+                    key = re.sub(
+                        r"^(?:the )?patient (?:reports |is )?(?:feeling )?", "", key
+                    )
+                if name == "other_rx":
+                    key = re.sub(r"^(?:order |recommend |investigation: )", "", key)
+                accepted.setdefault(key, value)
                 ids.extend(clause.transcript_segment_ids)
         accepted = list(accepted.values())
         if not accepted:
             continue
         if name == "complaint":
             accepted = combine_symptoms(accepted)
-        if name == "prescription":
+        if name in {"prescription", "comments", "other_rx"}:
             value = "\n".join(accepted)
         elif len(accepted) == 1:
             value = accepted[0]

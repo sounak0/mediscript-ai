@@ -115,6 +115,25 @@ def normalize(text: str) -> str:
         .replace("celsius", "c")
         .replace("%", " percent ")
     )
+    text = re.sub(r"\bmainly\b", "mostly", text)
+    text = re.sub(r"\bsmoking\b", "smoke", text)
+    text = re.sub(r"\bsleeping\b", "sleep", text)
+    text = re.sub(r"\bweekends\b", "weekend", text)
+    text = re.sub(r"\bapproximately\b", "around", text)
+    text = re.sub(
+        r"\b(?:alcohol consumption|drinking alcohol)\b", "drink alcohol", text
+    )
+    text = re.sub(r"\bno regular exercise\b", "not exercise regularly", text)
+    text = re.sub(r"\bconsumes? alcohol\b", "drink alcohol", text)
+    text = re.sub(r"\bfasting blood sugar\b", "fasting sugar", text)
+    text = re.sub(r"\bpatient['’]s\b", "patient", text)
+    text = re.sub(r"\b(?:don['’]?t|doesn['’]?t|does not|do not)\b", "not", text)
+    text = re.sub(r"\b(smoke|drink|eat|sleep|exercise)s\b", r"\1", text)
+    text = re.sub(r"\boccasionally\b", "occasional", text)
+    text = re.sub(
+        r"\bshortness of breath\b|\bbreathing problems?\b", "breathing problem", text
+    )
+    text = re.sub(r"\b(pulse|weight|height) (?:are|is around|around) ", r"\1 ", text)
     text = re.sub(r"\bcan'?t\b", "cannot", text)
     text = re.sub(r"\bhead aches?\b|\bheadaches\b", "headache", text)
     text = re.sub(r"\bboth sides\b", "bilateral", text)
@@ -179,7 +198,14 @@ def check_context(value: str, parts: list[str]) -> None:
     ]
     # Keep explicit denials attached to their subjects, even in a mixed narrative.
     denied = re.compile(r"\b(?:no|never|not)\s+([a-z]+)")
-    if set(denied.findall(text)) != set(denied.findall(normalize(" ".join(relevant)))):
+    relevant_text = normalize(" ".join(relevant))
+    denial = re.sub(r"^(?:the )?patient ", "", text)
+    if re.fullmatch(r"no [a-z ]+\.?", denial) and re.fullmatch(
+        r"no [a-z ]+ or " + re.escape(denial[3:].rstrip(".")) + r"\.?",
+        relevant_text.rstrip(","),
+    ):
+        return
+    if set(denied.findall(text)) != set(denied.findall(relevant_text)):
         raise ValueError("Negation mismatch")
     for pattern in (NEGATIVE, UNCERTAIN):
         if bool(pattern.search(" ".join(relevant))) != bool(pattern.search(value)):
@@ -305,6 +331,11 @@ def grounded(name: str, note: Fact, evidence: dict, previous: dict) -> bool:
                 ]
                 warning = True
         source = " ".join(parts)
+    if name == "follow_up" and re.search(r"\bmeet again\b", source, re.IGNORECASE):
+        parts = [
+            re.sub(r"(?i)(?:let.s )?meet again", "follow up", part) for part in parts
+        ]
+        source = " ".join(parts)
     claimed = terms(value)
     # A clear yes/no or a standalone rating can refer to one immediately preceding
     # question. Never borrow a proposed measurement or a dose from the question.
@@ -340,6 +371,77 @@ def grounded(name: str, note: Fact, evidence: dict, previous: dict) -> bool:
                 and rating[2] == normalize(answer).split("/")[0] + "/10"
             ):
                 return True
+    if (
+        name == "comments"
+        and "weight" in claimed
+        and re.match(r"(?i)^(?:around |about )?\d+ (?:kilograms?|kg|pounds?)\b", source)
+    ):
+        parts[0] = "weight " + re.sub(r"(?i)^(around|about) ", "", parts[0])
+        source = " ".join(parts)
+        warning = True
+    if name == "comments":
+        # A negative answer about personal history may precede positive family history.
+        if NEGATIVE.search(value) and not re.search(r"\d", value):
+            for ref in ids:
+                question = evidence.get(previous.get(ref), {})
+                if (
+                    question.get("role") == Role.DOCTOR
+                    and evidence[ref]["role"] == Role.PATIENT
+                    and re.search(r"\bhistory\b", question["text"], re.IGNORECASE)
+                    and not re.search(
+                        r"family|mother|father", question["text"], re.IGNORECASE
+                    )
+                    and not INSTRUCTION.search(question["text"])
+                    and re.match(
+                        r"(?i)^(?:no\b|I don['’]?t have any of those)",
+                        evidence[ref]["text"],
+                    )
+                    and claimed - {"personal", "no", "not"} <= terms(question["text"])
+                    and claimed - {"personal", "no", "not"}
+                ):
+                    if previous[ref] not in ids:
+                        note.transcript_segment_ids.append(previous[ref])
+                    return True
+        if value.lower().strip(".") in {"medication name unclear", "allergen unclear"}:
+            return True
+        if re.search(r"\b(?:smok\w*|tobacco)\b", source, re.IGNORECASE):
+            warning = True
+    if name in {"comments", "complaint", "other_rx", "follow_up"}:
+        # Allow connective wording only when a substantive anchor remains.
+        extra = claimed - terms(source)
+        prose = {
+            "advise",
+            "should",
+            "currently",
+            "advice",
+            "diet",
+            "due",
+            "consists",
+            "investigation",
+            "investigations",
+            "order",
+            "test",
+            "get",
+            "about",
+            "around",
+            "each",
+            "night",
+            "mostly",
+            "regularly",
+            "recommend",
+            "earlier",
+            "sooner",
+            "allowed",
+            "aim",
+            "especially",
+            "particularly",
+            "lately",
+        }
+        if "drink" in claimed and "drink" in terms(source):
+            prose.add("alcohol")
+        if extra and extra <= prose and claimed - prose - {"no", "not"}:
+            warning = True
+            claimed -= extra
     if not claimed or not claimed <= terms(source):
         raise ValueError("Unsupported terms or quantities")
     if (
@@ -350,7 +452,10 @@ def grounded(name: str, note: Fact, evidence: dict, previous: dict) -> bool:
             and re.search(r"\b(?:mother|father|sister|brother)\b", part, re.IGNORECASE)
             and re.search(r"\b(?:mother|father|sister|brother)\b", value, re.IGNORECASE)
             for sentence in parts
-            for part in re.split(r"\band\b|,", sentence)
+            for part in re.split(
+                r"(?i)(?:\band\b|,)\s*(?=(?:my |the )?(?:mother|father|brother|sister|patient|I)\b)",
+                sentence,
+            )
         )
     ):
         raise ValueError("Unclear family attribution")
@@ -363,6 +468,21 @@ def grounded(name: str, note: Fact, evidence: dict, previous: dict) -> bool:
                     r"\s+(?:then|also|but)\s+|(?<=days) and ", sentence
                 )
             ):
+                if any(terms(statement) - prose <= terms(part) for part in parts):
+                    continue
+                # A separate duration answer may refer to the preceding symptom.
+                if any(
+                    previous.get(previous.get(i)) in ids
+                    and evidence[previous[i]]["role"] == Role.DOCTOR
+                    and re.search(
+                        r"how long", evidence[previous[i]]["text"], re.IGNORECASE
+                    )
+                    and DURATION.search(normalize(evidence[i]["text"]))
+                    and not NEGATIVE.search(source)
+                    for i in ids
+                ):
+                    warning = True
+                    continue
                 raise UnlinkedDuration
     if DOSE.search(normalize(value)):
         for line in value.splitlines():
@@ -372,6 +492,8 @@ def grounded(name: str, note: Fact, evidence: dict, previous: dict) -> bool:
                 for part in re.split(r",|\band\b", sentence)
             ):
                 raise ValueError("Medication and dose do not match")
+    if name == "follow_up":
+        parts = [part for part in parts if terms(value) <= terms(part)] or parts
     check_context(value, parts)
     if name == "follow_up" and not re.search(
         r"\b(?:follow[ -]?up|return|come (?:back|in|today|tomorrow)|review|appointment|see (?:me|you))\b",
@@ -456,6 +578,34 @@ def supported_clause(
     source = " ".join(
         evidence[key]["text"] for key in fact.transcript_segment_ids if key in evidence
     )
+    if (
+        name == "comments"
+        and fact.transcript_segment_ids
+        and all(
+            key in evidence
+            and evidence[key]["role"] == Role.PATIENT
+            and not INSTRUCTION.search(evidence[key]["text"])
+            for key in fact.transcript_segment_ids
+        )
+        and not NEGATIVE.search(source)
+    ):
+        # Known recognition errors must not become drug names. Never guess a replacement.
+        if (
+            re.search(r"\b(?:allerg\w*)\b", source, re.IGNORECASE)
+            and (
+                fact.needs_review or re.search(r"\bfelicitin\b", source, re.IGNORECASE)
+            )
+            and re.search(r"\ballerg\w*", value, re.IGNORECASE)
+        ):
+            return "Allergen unclear.", "Confirm the allergen with the patient."
+        if re.search(
+            r"\b(?:academic tablets|multiple timing|multiple tablets)\b",
+            source,
+            re.IGNORECASE,
+        ) and re.search(r"\b(?:medication|tablet\w*|multiple)\b", value, re.IGNORECASE):
+            return "Medication name unclear.", "Confirm medication with the patient."
+    if name == "follow_up":
+        value = re.sub(r"(?i)^(?:let.s )?meet again", "Follow up", value)
     if name == "comments":
         value = pressure_text(value)
         value = re.sub(
@@ -481,6 +631,20 @@ def supported_clause(
             if value:
                 value = value[0].upper() + value[1:]
             warning = "Verify the condition wording. No subtype established."
+    if (
+        name == "complaint"
+        and re.search(r"\bo[’']?clock\b", source, re.IGNORECASE)
+        and DURATION.search(normalize(value))
+    ):
+        # A clock reading cannot establish a number of days or weeks.
+        value = re.sub(
+            r"(?i)\s+for (?:about |around |approximately )?(?:\w+ )(?:days?|weeks?|months?)\.?$",
+            ".",
+            value,
+        )
+        if DURATION.search(normalize(value)):
+            raise ValueError("Ambiguous clock and duration")
+        warning = "Confirm symptom duration with the patient."
     if name == "complaint" and not (NEGATIVE.search(value) or UNCERTAIN.search(value)):
         # Keep an exact symptom prefix if a paraphrased onset cannot be verified.
         prefix, onset, _ = value.partition(" since ")
@@ -511,6 +675,22 @@ def supported_clause(
             name, fact.model_copy(update={"value": value}), evidence, previous
         )
         warning = "Verify symptom duration. Unrelated timing omitted."
+    if (
+        name == "comments"
+        and re.search(r"\b(?:allerg\w*|medication|tablets?)\b", value, re.IGNORECASE)
+        and not NEGATIVE.search(value)
+    ):
+        if fact.needs_review:
+            value = (
+                "Allergen unclear."
+                if "allerg" in value.lower()
+                else "Medication name unclear."
+            )
+        warning = "Verify medication and allergy details with the patient."
+    if name == "comments" and re.search(
+        r"\b(?:smok\w*|tobacco)\b", source, re.IGNORECASE
+    ):
+        warning = "Confirm smoking status with the patient. Check for missed negation."
     return value, warning or (
         "Verify unclear or incomplete information." if review else ""
     )

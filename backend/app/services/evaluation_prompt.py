@@ -79,3 +79,11 @@ distinct IDs including a doctor turn), explain the context, specify what was mis
 missing and why it applied in relevance. Never treat missing transcript as behaviour.
 Identify positives and negatives when supported. Give a specific actionable improvement
 for each applicable dimension, including what to maintain. Keep summaries concise."""
+
+
+GAP_INSTRUCTIONS = """
+Audio gaps or transcription errors may be present. Assess observable exchanges normally.
+Do not penalize the doctor for missing or garbled speech. This overrides omission
+instructions if an answer could be missing. Use INSUFFICIENT_EVIDENCE only for
+affected dimensions when reliable observations do not support a rating.
+"""

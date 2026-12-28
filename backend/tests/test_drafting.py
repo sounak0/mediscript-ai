@@ -705,3 +705,75 @@ def test_missing_apostrophe_retains_negation():
             evidence,
             {},
         )
+
+
+def test_routine_visit_review_and_formatting():
+    turns = [
+        ("PATIENT", "I feel tired in the evening."),
+        ("PATIENT", "My father had diabetes and high blood pressure."),
+        ("PATIENT", "I'm allergic to felicitin."),
+        ("PATIENT", "I smoke."),
+        ("DOCTOR", "Let's meet again next week with your test results."),
+        ("DOCTOR", "I recommend fasting sugar, fasting blood sugar and HbA1c."),
+        ("PATIENT", "Around 78 kilograms and my height is 172 centimetres."),
+        ("PATIENT", "Just multiple tablets, occasionally."),
+    ]
+    evidence = {str(uuid4()): {"role": role, "text": text} for role, text in turns}
+    raw = {
+        "complaint": [
+            note("The patient reports feeling tired in the evening.", "seg0"),
+            note("The patient is feeling tired in the evening.", "seg0"),
+        ],
+        "comments": [
+            note("The patient's father had diabetes and high blood pressure.", "seg1"),
+            note("Allergic to felicitin.", "seg2"),
+            note("The patient smokes.", "seg3"),
+            note("Weight 78 kilograms.", "seg6"),
+            note("Multiple tablets.", "seg7"),
+        ],
+        "follow_up": [note("Follow up next week.", "seg4")],
+        "other_rx": [
+            note("Fasting blood sugar.", "seg5"),
+            note("Fasting sugar.", "seg5"),
+            note("HbA1c.", "seg5"),
+        ],
+    }
+    result = merge(json.dumps(raw), evidence, {})
+    assert result["complaint"]["value"] == raw["complaint"][0]["value"]
+    assert result["other_rx"]["value"] == "Fasting blood sugar.\nHbA1c."
+    assert result["follow_up"]["value"] == "Follow up next week."
+    comments = result["comments"]
+    assert "smoking status" in comments["verification_warning"]
+    assert comments["value"].splitlines() == [
+        raw["comments"][0]["value"],
+        "Allergen unclear.",
+        "The patient smokes.",
+        "Weight 78 kilograms.",
+        "Medication name unclear.",
+    ]
+
+
+def test_uncertain_duration_preserves_symptom_and_coordinated_denial():
+    evidence = {
+        str(uuid4()): {"role": "PATIENT", "text": text}
+        for text in [
+            "I feel tired especially in the evening.",
+            "Four o'clock to three weeks now.",
+            "No chest pain or breathing problem, but I occasionally can do mild headaches.",
+        ]
+    }
+    raw = {
+        "complaint": [
+            note(
+                "The patient reports feeling tired especially in the evening for three weeks.",
+                "seg0",
+                "seg1",
+            ),
+            note("The patient denies breathing problems.", "seg2"),
+        ]
+    }
+    item = merge(json.dumps(raw), evidence, {})["complaint"]
+    assert "duration" in item["verification_warning"]
+    assert "evening." in item["value"]
+    assert "weeks" not in item["value"]
+    assert "denies breathing" in item["value"]

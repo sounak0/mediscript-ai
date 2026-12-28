@@ -40,6 +40,10 @@ from app.services.llm import OpenAIProvider
 
 logger = logging.getLogger("mediscribe")
 
+GAP_WARNING = (
+    "Audio may be missing or unclear. Only available transcript evidence was assessed."
+)
+
 
 def conversation(rows: list[TranscriptSegment]) -> str:
     return json.dumps(
@@ -76,7 +80,11 @@ def supported(parameter: Parameter, refs: dict[str, TranscriptSegment]) -> bool:
 
 
 def score(
-    raw: str, rows: list[TranscriptSegment], *, rejected_fields: set[str] | None = None
+    raw: str,
+    rows: list[TranscriptSegment],
+    *,
+    incomplete: bool = False,
+    rejected_fields: set[str] | None = None,
 ) -> tuple[float | None, dict]:
     assessment = Assessment.model_validate_json(raw)
     if tracing.capture():
@@ -127,6 +135,9 @@ def score(
             "Some ratings were withheld. Review the verified references."
         )
     coverage = assessed / potential if potential else 0
+    if incomplete:
+        assessment.review_flags.insert(0, GAP_WARNING)
+        assessment.summary = GAP_WARNING + " " + assessment.summary
     details = assessment.model_dump()
     details.update(
         coverage=coverage, assessed=assessed, potentially_applicable=potential
@@ -144,15 +155,14 @@ async def enqueue(
             transcript_revision=revision,
             prompt_version=VERSION,
             model_name=settings.llm_model,
-            evaluation_status="INSUFFICIENT_EVIDENCE"
-            if incomplete or not revision
-            else "QUEUED",
-            evaluation_details={
-                "coverage": 0,
-                "summary": "Incomplete or empty transcript.",
-            }
-            if incomplete or not revision
-            else {},
+            evaluation_status="INSUFFICIENT_EVIDENCE" if revision < 2 else "QUEUED",
+            evaluation_details=(
+                {"coverage": 0, "summary": "Transcript requires both speakers."}
+                if revision < 2
+                else {"audio_gap": True}
+                if incomplete
+                else {}
+            ),
         )
         .on_conflict_do_nothing(constraint="uq_evaluation_revision")
     )
@@ -193,6 +203,7 @@ async def evaluate_next(deps: Dependencies) -> None:
         room = job.consultation_id
         job_id = job.id
         expected = job.transcript_revision
+        incomplete = bool(job.evaluation_details.get("audio_gap"))
         job.evaluation_status = "PROCESSING"
         job.model_name = settings.llm_model
         await db.commit()
@@ -217,7 +228,14 @@ async def evaluate_next(deps: Dependencies) -> None:
             if not rows or len(rows) != expected:
                 raise ValueError("Stale transcript")
             doctor, patient = participants
-            if {(row.speaker_role, row.participant_id) for row in rows} != {
+            speakers = {
+                row.speaker_role
+                for row in rows
+                if row.text.lower().replace("[unclear]", "").strip(" .!?")
+            }
+            if speakers != {Role.DOCTOR, Role.PATIENT} or {
+                (row.speaker_role, row.participant_id) for row in rows
+            } != {
                 (Role.DOCTOR, doctor),
                 (Role.PATIENT, patient),
             }:
@@ -238,11 +256,18 @@ async def evaluate_next(deps: Dependencies) -> None:
                 rejected=rejected,
                 revision=expected,
             ):
-                raw = await OpenAIProvider(deps.redis).evaluate(conversation(rows))
+                incomplete = incomplete or any(
+                    "[unclear]" in row.text.lower() for row in rows
+                )
+                raw = await OpenAIProvider(deps.redis).evaluate(
+                    conversation(rows), incomplete=incomplete
+                )
                 with tracing.observe(
                     "validate-doctor-quality", rejected=rejected
                 ) as validation:
-                    overall, details = score(raw, rows, rejected_fields=rejected)
+                    overall, details = score(
+                        raw, rows, incomplete=incomplete, rejected_fields=rejected
+                    )
                     tracing.validated(
                         validation, {"overall_score": overall, "details": details}
                     )

@@ -160,8 +160,8 @@ class OpenAIProvider:
         except OpenAIError:
             raise HTTPException(502, "Drafting provider unavailable") from None
 
-    async def evaluate(self, transcript: str) -> str:
-        from app.services.evaluation_prompt import PROMPT, Assessment
+    async def evaluate(self, transcript: str, *, incomplete: bool = False) -> str:
+        from app.services.evaluation_prompt import GAP_INSTRUCTIONS, PROMPT, Assessment
 
         url, key = self._configuration()
         async with asyncio.timeout(settings.llm_timeout_seconds):
@@ -173,7 +173,7 @@ class OpenAIProvider:
                 key,
                 0,
                 None,
-                prompt=PROMPT,
+                prompt=PROMPT + GAP_INSTRUCTIONS if incomplete else PROMPT,
                 schema=Assessment.model_json_schema(),
                 schema_name="consultation_quality",
             )
